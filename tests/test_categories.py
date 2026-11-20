@@ -789,3 +789,34 @@ def test_migration_makes_eu_economy_paid_in_edited_templates(env):
     body = con.execute("SELECT body FROM templates WHERE key='psa.description'").fetchone()[0]
     con.close()
     assert body.startswith("<p>my text</p>") and "US $8.00" in body and "FREE" not in body
+
+
+def test_migration_replaces_express_text_in_edited_psa_template(env):
+    """設定画面で編集した（CRLF の）PSA 説明文でも、FedEx/DHL の配送欄が米国＋欧州に置き換わり、ほかの編集は残る。"""
+    import importlib.util
+    import sqlite3
+    from pathlib import Path
+    from alembic import command
+    from alembic.config import Config
+    from app.config import get_config
+    spec = importlib.util.spec_from_file_location(
+        "m0018", Path("migrations/versions/0018_express_text_to_us_eu.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    body = ("<p>My own intro</p>\n" + m.EXPRESS + "<h3>Payment</h3>\n<ul>\n  <li>" + m.PAYMENT_OLD[-1]
+            + "</li>\n</ul>\n").replace("\n", "\r\n")
+    path = get_config().db_path
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0017")
+    con = sqlite3.connect(path)
+    con.execute("INSERT OR REPLACE INTO templates (key, body, version, updated_at) VALUES "
+                "('psa.description', ?, 3, CURRENT_TIMESTAMP)", (body,))
+    con.commit()
+    con.close()
+    command.upgrade(cfg, "head")
+    con = sqlite3.connect(path)
+    new = con.execute("SELECT body FROM templates WHERE key='psa.description'").fetchone()[0]
+    con.close()
+    assert new.startswith("<p>My own intro</p>")
+    assert "FedEx or DHL" not in new and "Economy Shipping from outside US" in new and "US $8.00" in new
+    assert m.PAYMENT_NEW in new
