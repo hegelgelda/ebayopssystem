@@ -547,7 +547,8 @@ def test_single_eu_economy_shipping(admin_client, db, env, users):
     db.add_all([single, psa])
     db.flush()
     desc = listing_svc.render(db, single)[1]
-    assert "Economy International Shipping &ndash; <b>FREE</b>" in desc and "US $5.00" in desc and "US $23.00" in desc
+    assert "Economy International Shipping &ndash; US $8.00" in desc and "US $23.00" in desc
+    assert "FREE" not in desc and "Standard International Shipping" not in desc
     assert "Economy Shipping from outside US &ndash; US $10.00" in desc and "US $32.00" in desc
     assert "<b>United States</b> and <b>Europe</b>" in desc and "FedEx or DHL" not in desc
     assert "For tracked services" in desc and "Import duties and taxes are included (DDP)" in desc
@@ -764,3 +765,27 @@ def test_bulk_item_specifics_editable(admin_client, db, env, users):
     admin_client.post(f"/drafts/{did}/specifics", data={"spec_key": ["Game"], "spec_val": [""]})  # Game は必須
     db.expire_all()
     assert db.get(ListingDraft, did).item_specifics_json["Game"] == "Pokémon TCG"
+
+
+
+def test_migration_makes_eu_economy_paid_in_edited_templates(env):
+    """設定画面で編集済みのテンプレートでも、欧州の送料の行がそのままなら $8 に置き換わる。"""
+    import sqlite3
+    from alembic import command
+    from alembic.config import Config
+    from app.config import get_config
+    old = ("<li><b>Europe:</b> Economy International Shipping &ndash; <b>FREE</b> / Standard International Shipping "
+           "&ndash; US $5.00 / eBay SpeedPAK Express &ndash; US $23.00 (US $5.00 for each additional item)</li>")
+    path = get_config().db_path
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0016")
+    con = sqlite3.connect(path)
+    con.execute("INSERT OR REPLACE INTO templates (key, body, version, updated_at) VALUES "
+                "('psa.description', ?, 3, CURRENT_TIMESTAMP)", ("<p>my text</p>" + old,))
+    con.commit()
+    con.close()
+    command.upgrade(cfg, "head")
+    con = sqlite3.connect(path)
+    body = con.execute("SELECT body FROM templates WHERE key='psa.description'").fetchone()[0]
+    con.close()
+    assert body.startswith("<p>my text</p>") and "US $8.00" in body and "FREE" not in body

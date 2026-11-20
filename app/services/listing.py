@@ -35,13 +35,13 @@ _SHIPPING_EXPRESS = """<h3>Shipping</h3>
 </ul>
 """
 
-# シングル：欧州（エコノミー無料・スタンダード$5・SpeedPAK Express $23）と米国（エコノミー$10・SpeedPAK Express $32）
+# 欧州（エコノミー$8・SpeedPAK Express $23）と米国（エコノミー$10・SpeedPAK Express $32）
 _SHIPPING_SINGLE_EU = """<h3>Shipping</h3>
 <ul>
   <li>All items ship from Japan within {{ handling_days }} business days of cleared payment.</li>
   <li>We ship to the <b>United States</b> and <b>Europe</b>. Choose your shipping service at checkout:
     <ul>
-      <li><b>Europe:</b> Economy International Shipping &ndash; <b>FREE</b> / Standard International Shipping &ndash; US $5.00 / eBay SpeedPAK Express &ndash; US $23.00 (US $5.00 for each additional item)</li>
+      <li><b>Europe:</b> Economy International Shipping &ndash; US $8.00 / eBay SpeedPAK Express &ndash; US $23.00 (US $5.00 for each additional item)</li>
       <li><b>United States:</b> Economy Shipping from outside US &ndash; US $10.00 / eBay SpeedPAK Express &ndash; US $32.00</li>
     </ul>
     The estimated delivery date for each service is shown in the shipping section of this listing.</li>
