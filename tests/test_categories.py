@@ -549,6 +549,7 @@ def test_single_eu_economy_shipping(admin_client, db, env, users):
     desc = listing_svc.render(db, single)[1]
     assert "Economy International Shipping &ndash; US $8.00" in desc and "US $23.00" in desc
     assert "FREE" not in desc and "Standard International Shipping" not in desc
+    assert "Economy shipping does not include a tracking number" in desc
     assert "Economy Shipping from outside US &ndash; US $10.00" in desc and "US $32.00" in desc
     assert "<b>United States</b> and <b>Europe</b>" in desc and "FedEx or DHL" not in desc
     assert "For tracked services" in desc and "Import duties and taxes are included (DDP)" in desc
@@ -820,3 +821,25 @@ def test_migration_replaces_express_text_in_edited_psa_template(env):
     assert new.startswith("<p>My own intro</p>")
     assert "FedEx or DHL" not in new and "Economy Shipping from outside US" in new and "US $8.00" in new
     assert m.PAYMENT_NEW in new
+
+
+
+def test_migration_adds_untracked_economy_note(env):
+    import sqlite3
+    from alembic import command
+    from alembic.config import Config
+    from app.config import get_config
+    path = get_config().db_path
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0018")
+    con = sqlite3.connect(path)
+    con.execute("INSERT OR REPLACE INTO templates (key, body, version, updated_at) VALUES ('single.description', ?, 4, "
+                "CURRENT_TIMESTAMP)", ("<p>x</p>\r\n  <li>eBay SpeedPAK Express is our fastest option and is fully "
+                                       "tracked.</li>\r\n",))
+    con.commit()
+    con.close()
+    command.upgrade(cfg, "head")
+    con = sqlite3.connect(path)
+    body = con.execute("SELECT body FROM templates WHERE key='single.description'").fetchone()[0]
+    con.close()
+    assert "does not include a tracking number" in body and body.startswith("<p>x</p>\n")

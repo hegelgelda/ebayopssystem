@@ -46,7 +46,7 @@ _SHIPPING_SINGLE_EU = """<h3>Shipping</h3>
     </ul>
     The estimated delivery date for each service is shown in the shipping section of this listing.</li>
   <li><b>Import duties and taxes are included (DDP).</b> You will not have to pay anything after checkout or on delivery.</li>
-  <li>eBay SpeedPAK Express is our fastest option and is fully tracked.</li>
+  <li><b>Economy shipping does not include a tracking number.</b> If you need tracking, please choose eBay SpeedPAK Express (our fastest option, fully tracked).</li>
   <li>We do not ship to PO Boxes or APO/FPO addresses. Please provide a full physical address and a valid phone number.</li>
   <li>Delivery times are estimates and may vary due to customs clearance or postal delays.</li>
 </ul>
