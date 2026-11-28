@@ -82,6 +82,11 @@ class Config(BaseSettings):
         return self.images_dir / "public"
 
     @property
+    def deleted_images_dir(self) -> Path:
+        """削除した在庫の写真の保管先（公開しない。バックアップには入る）。"""
+        return self.images_dir / "deleted"
+
+    @property
     def exports_dir(self) -> Path:
         return self.data_dir / "exports"
 

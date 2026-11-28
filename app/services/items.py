@@ -331,7 +331,8 @@ def stale_items(db: Session) -> list[tuple[Item, int]]:
 def delete_item(db: Session, user: User, item: Item, version: int | None) -> dict:
     """在庫を削除する（Lv2）。出品・注文の履歴がある在庫は消さない（取り下げを使う）。
 
-    写真ファイル・価格案・出品下書き・コメント・通知も消す。操作ログには削除前の内容を残す。
+    価格案・出品下書き・コメント・通知は消す。写真ファイルは消さずに保管フォルダ（images/deleted/）へ移す。
+    操作ログには削除前の内容と保管先を残す。
     """
     from app.config import get_config
     from app.models import Comment, Job, ListingDraft, Notification, Order, Photo, PriceQuote
@@ -350,10 +351,13 @@ def delete_item(db: Session, user: User, item: Item, version: int | None) -> dic
     files = []
     for p in photos:
         if p.original_path:
-            files.append(cfg.images_dir / p.original_path)
+            files.append(("originals", cfg.images_dir / p.original_path))
         for rel in (p.processed_path, p.webp_path):
             if rel:
-                files.append(cfg.public_images_dir / rel)
+                files.append(("public", cfg.public_images_dir / rel))
+    # 写真は消さずに、公開されない保管フォルダへ移す（毎日のバックアップにも入る）
+    archive = cfg.deleted_images_dir / f"{item.sku}-id{item.id}-{utcnow():%Y%m%d%H%M%S}"
+    snapshot["archived_to"] = str(archive.relative_to(cfg.images_dir)) if photos else None
     photo_ids = {p.id for p in photos}
     for j in db.scalars(select(Job).where(Job.kind == "process_photo")):
         if (j.payload or {}).get("photo_id") in photo_ids:
@@ -373,16 +377,30 @@ def delete_item(db: Session, user: User, item: Item, version: int | None) -> dic
     audit.log(db, audit.Actor.user(user), "item", item.id, "item.delete", before=snapshot)
     db.delete(item)
     db.flush()
-    # ファイルは DB の変更が通ってから消す（失敗しても在庫データには影響しない）
-    def _remove_files():
-        for f in files:
+
+    # ファイルは DB の変更が通ってから移す（失敗しても在庫データには影響しない）
+    def _archive_files():
+        import json
+        import shutil
+        moved = []
+        for kind, f in files:
+            if not f.exists():
+                continue
+            dest = archive / kind / f.name
             try:
-                f.unlink(missing_ok=True)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(f), str(dest))
+                moved.append(str(dest.relative_to(archive)))
             except OSError:
                 pass
-        for d in {f.parent for f in files}:
+        if moved:
+            (archive / "item.json").write_text(json.dumps(
+                {**{k: (str(v) if v is not None else None) for k, v in snapshot.items()}, "files": moved},
+                ensure_ascii=False, indent=2), encoding="utf-8")
+        for d in {f.parent for _, f in files}:
             try:
-                d.rmdir()  # 空になったフォルダだけ消える
+                d.rmdir()  # 空になった元のフォルダだけ消える
             except OSError:
                 pass
-    return {"snapshot": snapshot, "remove_files": _remove_files}
+        return archive if moved else None
+    return {"snapshot": snapshot, "remove_files": _archive_files}

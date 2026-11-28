@@ -178,8 +178,9 @@ def item_delete(item_id: int, request: Request, version: str = Form(""), confirm
     label = f"{item.key_label} {item.display_name}"
     res = item_svc.delete_item(db, user, item, form_int(version))
     db.commit()
-    res["remove_files"]()
-    flash(request, f"🗑 削除しました：{label}")
+    archive = res["remove_files"]()
+    flash(request, f"🗑 削除しました：{label}"
+                   + (f"（写真は images/deleted/{archive.name} に保管しました）" if archive else ""))
     return to("/items")
 
 

@@ -489,7 +489,7 @@ def test_photo_done_button(admin_client, db, env, users):
 
 
 def test_delete_item(admin_client, staff_client, db, env, users):
-    """在庫の削除：Lv2・確認つき。写真ファイルも消え、ID（SKU番号）は再利用しない。出品履歴があれば消せない。"""
+    """在庫の削除：Lv2・確認つき。写真は保管フォルダへ移り、ID（SKU番号）は再利用しない。出品履歴があれば消せない。"""
     import re
     from app.config import get_config
     from app.models import AuditLog, Item, Photo
@@ -499,6 +499,7 @@ def test_delete_item(admin_client, staff_client, db, env, users):
     run_jobs()
     db.expire_all()
     it = db.get(Item, a)
+    sku = it.sku
     files = [get_config().images_dir / p.original_path for p in it.photos] + \
         [get_config().public_images_dir / p.processed_path for p in it.photos]
     assert all(f.exists() for f in files)
@@ -517,7 +518,14 @@ def test_delete_item(admin_client, staff_client, db, env, users):
     assert r.headers["location"] == "/items"
     db.expire_all()
     assert db.get(Item, a) is None and db.query(Photo).filter_by(item_id=a).count() == 0
-    assert not any(f.exists() for f in files)
+    assert not any(f.exists() for f in files)  # 元の場所（公開フォルダ）からは消える
+    archived = list(get_config().deleted_images_dir.glob(f"{sku}-id{a}-*"))
+    assert len(archived) == 1  # 写真は保管フォルダに残る
+    kept = sorted(p.relative_to(archived[0]).as_posix() for p in archived[0].rglob("*") if p.is_file())
+    assert "item.json" in kept and any(k.startswith("originals/") for k in kept) \
+        and any(k.startswith("public/") for k in kept)
+    assert "Pikachu" in (archived[0] / "item.json").read_text(encoding="utf-8")
+    assert "images/deleted/" in admin_client.get("/items").text  # 保管先を画面で知らせる
     log = db.query(AuditLog).filter_by(target_type="item", target_id=str(a), action="item.delete").one()
     assert "Pikachu" in str(log.before_json)
     # 一番新しい在庫を消しても、次の在庫は同じ番号にならない
