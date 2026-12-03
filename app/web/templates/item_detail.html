@@ -4,7 +4,7 @@
 {% block content %}
 <h1>{{ item.key_label }} {{ item_badge(item.status) }}{% if item.relist_count %} <span class="badge">不落札・売れ残り {{ item.relist_count }}回</span>{% endif %}</h1>
 <p>{{ cat_badge(item) }} {{ fmt_badge(item.listing_format) }} {{ item.card_name_jp or '' }}{% if item.card_name_en %} / {{ item.card_name_en }}{% endif %}
-  <span class="muted">{% if item.model_id %}({{ item.model_id }}){% endif %}{% if condition %} 状態 {{ condition.short }}{% endif %}
+  <span class="muted">{% if item.model_id %}({{ item.model_id }}){% endif %}{% if condition %} 状態 {{ condition.short }}{% if condition_ja(condition) %}（{{ condition_ja(condition) }}）{% endif %}{% endif %}
   {% if item.quantity > 1 %} ・ 数量 {{ item.quantity }}（販売済み {{ item.quantity_sold }} / 残り {{ item.remaining }}）{% endif %}</span></p>
 {% set can_switch = item.status in ('INTAKE','PHOTOGRAPHED','PRICED','READY') %}
 {% if item.status not in ('SOLD','WITHDRAWN') %}
@@ -115,13 +115,13 @@
     <div><label>Population</label><input type="number" name="psa_population" value="{{ item.psa_population or '' }}"></div>
     {% endif %}
     {% if item.category == 'single' %}
-    <div><label>状態</label><select name="condition">{% for c in conditions %}<option value="{{ c.key }}" {% if item.condition == c.key %}selected{% endif %}>{{ c.short }} — {{ c.label }}</option>{% endfor %}</select></div>
+    <div><label>状態</label><select name="condition">{% for c in conditions %}<option value="{{ c.key }}" {% if item.condition == c.key %}selected{% endif %}>{{ c.short }} — {{ c.label }}{% if condition_ja(c) %}（{{ condition_ja(c) }}）{% endif %}</option>{% endfor %}</select></div>
     {% endif %}
     {% if item.category == 'bulk' %}
     <div><label>レアリティ</label><input type="text" name="rarity" value="{{ item.rarity or '' }}"></div>
     <div><label>枚数</label><input type="number" name="card_count" min="1" value="{{ item.card_count or '' }}"></div>
     <div><label>収録セット（セットIDをカンマ区切り）</label><input type="text" name="lot_sets" value="{{ (item.lot_sets or []) | map(attribute='id') | join(',') }}" placeholder="SV4M,SV5K"></div>
-    <div><label>状態</label><select name="condition"><option value="">（指定しない）</option>{% for c in conditions %}<option value="{{ c.key }}" {% if item.condition == c.key %}selected{% endif %}>{{ c.short }} — {{ c.label }}</option>{% endfor %}</select></div>
+    <div><label>状態</label><select name="condition"><option value="">（指定しない）</option>{% for c in conditions %}<option value="{{ c.key }}" {% if item.condition == c.key %}selected{% endif %}>{{ c.short }} — {{ c.label }}{% if condition_ja(c) %}（{{ condition_ja(c) }}）{% endif %}</option>{% endfor %}</select></div>
     {% endif %}
     {% if item.category in ('single','pack','box') %}
     <div><label>数量</label><input type="number" name="quantity" min="{{ [item.quantity_sold, 1]|max }}" value="{{ item.quantity }}" {% if item.status in ('LISTED','SOLD') %}readonly{% endif %}></div>

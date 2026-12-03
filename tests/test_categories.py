@@ -869,3 +869,27 @@ def test_items_list_shows_price(admin_client, db, env, users):
     assert "$12.50" in page and "承認" in page  # 出品準備完了は承認価格
     assert "$80.00" in page and "即決 $120.00" in page  # 出品中のオークション
     assert admin_client.get("/items?status=LISTED").status_code == 200
+
+
+def test_condition_labels_have_japanese(admin_client):
+    page = admin_client.get("/intake?cat=single").text
+    assert "NM — Near Mint or Better（ニアミント以上" in page and "HP — Heavily Played (Poor)（強い使用感" in page
+
+
+def test_csv_batches_recent_and_past(admin_client, db, env, users):
+    """出力したCSV：直近2日分は常に表示、それより前は「過去のCSV」に入る。"""
+    from datetime import timedelta
+    from app.models import ExportBatch
+    from app.timeutil import utcnow
+    db.add_all([ExportBatch(id="20261201-000000-recent", format="fixed", item_count=1, file_path="/x.csv",
+                            created_at=utcnow() - timedelta(hours=5)),
+                ExportBatch(id="20261120-000000-older", format="fixed", item_count=2, file_path="/y.csv",
+                            created_at=utcnow() - timedelta(days=9))])
+    db.commit()
+    page = admin_client.get("/listings?lane=fixed").text
+    recent_at = page.index("20261201-000000-recent")
+    past_at = page.index("過去のCSV（1件")
+    assert recent_at < past_at < page.index("20261120-000000-older")
+    assert "<details class=\"card\" open>" not in page
+    page = admin_client.get("/listings?lane=fixed&batch=20261120-000000-older").text
+    assert "<details class=\"card\" open>" in page  # 過去のCSVを指定したときは開いて表示

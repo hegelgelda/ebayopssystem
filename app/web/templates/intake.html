@@ -99,7 +99,7 @@
   <div class="row" data-cats="single">
     <div><label>状態 *</label><select name="condition" id="f-condition">
       <option value="">選んでください</option>
-      {% for c in conditions %}<option value="{{ c.key }}" {% if f.get('condition') == c.key %}selected{% endif %}>{{ c.short }} — {{ c.label }}</option>{% endfor %}
+      {% for c in conditions %}<option value="{{ c.key }}" {% if f.get('condition') == c.key %}selected{% endif %}>{{ c.short }} — {{ c.label }}{% if condition_ja(c) %}（{{ condition_ja(c) }}）{% endif %}</option>{% endfor %}
     </select></div>
   </div>
   <div data-cats="bulk">
@@ -109,7 +109,7 @@
       <div><label>枚数 *</label><input type="number" name="card_count" id="f-card_count" min="1" inputmode="numeric" value="{{ f.get('card_count', '') }}"></div>
       <div><label>状態</label><select name="condition" id="f-condition-bulk">
         <option value="">（指定しない）</option>
-        {% for c in conditions %}<option value="{{ c.key }}" {% if f.get('condition', 'nm') == c.key %}selected{% endif %}>{{ c.short }} — {{ c.label }}</option>{% endfor %}
+        {% for c in conditions %}<option value="{{ c.key }}" {% if f.get('condition', 'nm') == c.key %}selected{% endif %}>{{ c.short }} — {{ c.label }}{% if condition_ja(c) %}（{{ condition_ja(c) }}）{% endif %}</option>{% endfor %}
       </select></div>
     </div>
     <input type="hidden" name="lot_sets" id="f-lot_sets" value="{{ f.get('lot_sets', '') }}">

@@ -102,10 +102,10 @@ DEFAULTS: dict[str, Any] = {
     },
     # シングル（未鑑定）の状態。ebay_id は Condition Descriptor「Card Condition（40001）」の値（2026-11-07 テンプレートで確認）
     "raw_conditions": [
-        {"key": "nm", "label": "Near Mint or Better", "short": "NM", "ebay_id": "400010"},
-        {"key": "ex", "label": "Lightly Played (Excellent)", "short": "LP", "ebay_id": "400015"},
-        {"key": "vg", "label": "Moderately Played (Very Good)", "short": "MP", "ebay_id": "400016"},
-        {"key": "poor", "label": "Heavily Played (Poor)", "short": "HP", "ebay_id": "400017"},
+        {"key": "nm", "label": "Near Mint or Better", "short": "NM", "label_ja": "ニアミント以上（ほぼ未使用・目立つ傷なし）", "ebay_id": "400010"},
+        {"key": "ex", "label": "Lightly Played (Excellent)", "short": "LP", "label_ja": "軽い使用感（小さな白欠け・軽い擦れ）", "ebay_id": "400015"},
+        {"key": "vg", "label": "Moderately Played (Very Good)", "short": "MP", "label_ja": "使用感あり（白欠け・擦れが目立つ）", "ebay_id": "400016"},
+        {"key": "poor", "label": "Heavily Played (Poor)", "short": "HP", "label_ja": "強い使用感（大きな傷・折れ・汚れ）", "ebay_id": "400017"},
     ],
     # シングルの型番検索に使うカード一覧の取得元（毎日自動で更新。設定画面から手動更新も可）
     "card_catalog_url": "https://hegelgelda.github.io/tcg-catalog/",

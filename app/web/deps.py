@@ -50,6 +50,22 @@ templates.env.globals["ITEM_LABELS"] = ItemStatus.LABELS
 templates.env.globals["ORDER_LABELS"] = OrderStatus.LABELS
 templates.env.globals["WEEKDAY_JP"] = WEEKDAY_JP
 
+# カードの状態（英語の eBay 表記）の日本語訳。設定の raw_conditions に label_ja があればそちらを使う
+CONDITION_JA = {
+    "nm": "ニアミント以上（ほぼ未使用・目立つ傷なし）",
+    "ex": "軽い使用感（小さな白欠け・軽い擦れ）",
+    "vg": "使用感あり（白欠け・擦れが目立つ）",
+    "poor": "強い使用感（大きな傷・折れ・汚れ）",
+}
+
+
+def condition_ja(c) -> str:
+    c = c or {}
+    return c.get("label_ja") or CONDITION_JA.get(c.get("key", ""), "")
+
+
+templates.env.globals["condition_ja"] = condition_ja
+
 
 class NotAuthenticated(Exception):
     pass

@@ -49,12 +49,21 @@
 {% if ready %}<div class="actions"><button class="primary">選んだ在庫の{{ '通常出品' if fixed else 'オークション' }}CSVを出力</button></div>{% endif %}
 </form>
 
-{% if batches %}
-<h2>出力したCSV（{{ '通常出品' if fixed else 'オークション' }}）</h2>
+{% macro batch_rows(list) %}
 <div class="table-wrap"><table>
 <tr><th>バッチ</th><th>件数</th><th>作成</th><th></th></tr>
-{% for b in batches %}<tr {% if request.query_params.get('batch') == b.id %}style="background:var(--ok-bg)"{% endif %}><td>{{ b.id }}</td><td>{{ b.item_count }}</td><td class="small">{{ b.created_at|jst }}</td><td><a class="btn" href="/exports/{{ b.id }}.csv">ダウンロード</a></td></tr>{% endfor %}
+{% for b in list %}<tr {% if request.query_params.get('batch') == b.id %}style="background:var(--ok-bg)"{% endif %}><td>{{ b.id }}</td><td>{{ b.item_count }}</td><td class="small">{{ b.created_at|jst }}</td><td><a class="btn" href="/exports/{{ b.id }}.csv">ダウンロード</a></td></tr>{% endfor %}
 </table></div>
+{% endmacro %}
+{% if batches or old_batches %}
+<h2>出力したCSV（{{ '通常出品' if fixed else 'オークション' }}）<span class="small muted"> 直近2日分</span></h2>
+{% if batches %}{{ batch_rows(batches) }}{% else %}<p class="muted small">直近2日に出力したCSVはありません。</p>{% endif %}
+{% if old_batches %}
+<details class="card" {% if open_old %}open{% endif %}>
+  <summary>過去のCSV（{{ old_total }}件{% if old_total > old_batches|length %}・新しい{{ old_batches|length }}件を表示{% endif %}）</summary>
+  {{ batch_rows(old_batches) }}
+</details>
+{% endif %}
 {% endif %}
 
 <h2>③ Seller Hub の結果CSVを取り込む</h2>

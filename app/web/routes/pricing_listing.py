@@ -1,6 +1,8 @@
 """価格承認（F6-5）と出品準備・投入（F6-6）。"""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
@@ -12,6 +14,7 @@ from app.db import get_db
 from app.models import ExportBatch, Item, ItemStatus as IS, Listing, ListingDraft, ListingFormat as LF, User
 from app.services import items as item_svc, listing as listing_svc, orders as order_svc, pricing
 from app.services.errors import NotFound, ServiceError
+from app.timeutil import utcnow
 from app.web.deps import current_user, flash, render, require_lv2
 from app.web.routes.common import form_dt_jst, form_int, to
 
@@ -100,8 +103,15 @@ def listings_page(request: Request, lane: str = "", user: User = Depends(current
                         .order_by(Item.id)).all()
     priced_rows = [(it, listing_svc.current_draft(db, it), pricing.open_quote(db, it)) for it in priced]
     ready = listing_svc.ready_drafts(db, lane)
-    batches = db.scalars(select(ExportBatch).where(ExportBatch.format == lane)
-                         .order_by(ExportBatch.created_at.desc()).limit(10)).all()
+    # 出力したCSV：直近2日分は常に表示、それより前は「過去のCSV」にまとめる（新しい順に50件まで）
+    cutoff = utcnow() - timedelta(days=2)
+    batches = db.scalars(select(ExportBatch).where(ExportBatch.format == lane, ExportBatch.created_at >= cutoff)
+                         .order_by(ExportBatch.created_at.desc())).all()
+    old_q = select(ExportBatch).where(ExportBatch.format == lane, ExportBatch.created_at < cutoff)
+    old_batches = db.scalars(old_q.order_by(ExportBatch.created_at.desc()).limit(50)).all()
+    old_total = db.scalar(select(func.count()).select_from(old_q.subquery())) or 0
+    sel = request.query_params.get("batch")
+    open_old = bool(sel) and any(b.id == sel for b in old_batches)
     active = db.scalars(select(Listing).where(Listing.status == "active", Listing.format == lane)
                         .order_by(Listing.end_time, Listing.id)).all()
     counts = {f: {"priced": db.scalar(select(func.count()).select_from(Item).where(
@@ -110,7 +120,9 @@ def listings_page(request: Request, lane: str = "", user: User = Depends(current
                   "active": db.scalar(select(func.count()).select_from(Listing).where(
                       Listing.status == "active", Listing.format == f)) or 0} for f in LF.ALL}
     return render(request, "listings.html", {"user": user, "priced_rows": priced_rows, "ready": ready,
-                                             "batches": batches, "active": active, "lane": lane, "counts": counts})
+                                             "batches": batches, "old_batches": old_batches,
+                                             "old_total": old_total, "open_old": open_old,
+                                             "active": active, "lane": lane, "counts": counts})
 
 
 @router.post("/listings/generate")
