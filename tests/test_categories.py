@@ -851,3 +851,21 @@ def test_migration_adds_untracked_economy_note(env):
     body = con.execute("SELECT body FROM templates WHERE key='single.description'").fetchone()[0]
     con.close()
     assert "does not include a tracking number" in body and body.startswith("<p>x</p>\n")
+
+
+def test_items_list_shows_price(admin_client, db, env, users):
+    """在庫一覧の価格欄：出品中は出品価格、価格確定・出品準備完了は承認価格。"""
+    from app.adapters.manual import mark_listed
+    from app.models import ListingDraft, User
+    a = done_id(intake(admin_client, category="single", model_id="SV2a-025", card_name_en="Pikachu", condition="nm"))
+    b = done_id(intake(admin_client, category="single", model_id="SV2a-201", card_name_en="Charizard ex",
+                       condition="nm", listing_format="auction"))
+    ready_item(admin_client, a, start="12.50")
+    d = ready_item(admin_client, b, start="80", bin="120")
+    mark_listed(db, db.get(User, users["admin"].id), db.get(ListingDraft, d), "123456789011")
+    db.commit()
+    page = admin_client.get("/items").text
+    assert "<th>価格</th>" in page
+    assert "$12.50" in page and "承認" in page  # 出品準備完了は承認価格
+    assert "$80.00" in page and "即決 $120.00" in page  # 出品中のオークション
+    assert admin_client.get("/items?status=LISTED").status_code == 200

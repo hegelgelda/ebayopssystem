@@ -12,7 +12,7 @@ from app import audit
 from app.config import get_config
 from app.db import get_db
 from app.models import (
-    AuditLog, Category, Comment, Item, ItemStatus as IS, Listing, ListingFormat as LF, Order, Photo, User,
+    AuditLog, Category, Comment, Item, ItemStatus as IS, Listing, ListingFormat as LF, Order, Photo, PriceQuote, User,
 )
 from app.services import cardinfo, items as item_svc, labels as label_svc, listing as listing_svc, photos as photo_svc, pricing
 from app.services.errors import NotFound, ServiceError
@@ -48,10 +48,18 @@ def items_list(request: Request, status: str = "", set_id: str = "", box: str = 
     if date_to:
         stmt = stmt.where(Item.created_at < date.fromisoformat(date_to) + timedelta(days=1))
     rows = db.scalars(stmt.order_by(Item.id.desc()).limit(500)).all()
+    ids = [it.id for it in rows] or [0]
+    # 価格欄：出品中は出品の価格、価格確定・出品準備完了は承認済みの価格
+    listed = {lst.item_id: lst for lst in db.scalars(
+        select(Listing).where(Listing.item_id.in_(ids), Listing.status == "active"))}
+    approved: dict[int, PriceQuote] = {}
+    for q in db.scalars(select(PriceQuote).where(PriceQuote.item_id.in_(ids), PriceQuote.approved_at.is_not(None))
+                        .order_by(PriceQuote.approved_at, PriceQuote.id)):
+        approved[q.item_id] = q  # 新しいもので上書き → 最新の承認
     sets = [s for (s,) in db.execute(select(Item.set_id).distinct().order_by(Item.set_id)) if s]
     boxes = [b for (b,) in db.execute(select(Item.storage_box).distinct().order_by(Item.storage_box)) if b]
     return render(request, "items_list.html", {
-        "user": user, "items": rows, "sets": sets, "boxes": boxes,
+        "user": user, "items": rows, "sets": sets, "boxes": boxes, "listed": listed, "approved": approved,
         "f": {"status": status, "set_id": set_id, "box": box, "q": q, "date_from": date_from, "date_to": date_to,
               "category": category, "fmt": fmt}})
 

@@ -32,7 +32,7 @@
 <div id="live" hx-get="" hx-trigger="every 30s [!document.querySelector('.lbl-cb:checked')]" hx-select="#live" hx-swap="outerHTML">
 <p class="muted small">{{ items|length }}件</p>
 <div class="table-wrap"><table>
-<tr><th><input type="checkbox" onclick="document.querySelectorAll('.lbl-cb').forEach(c=>c.checked=this.checked)"></th><th></th><th>在庫</th><th>モデルID・数量</th><th>状態</th><th class="hide-sm">保管場所</th><th class="hide-sm">登録日</th></tr>
+<tr><th><input type="checkbox" onclick="document.querySelectorAll('.lbl-cb').forEach(c=>c.checked=this.checked)"></th><th></th><th>在庫</th><th>モデルID・数量</th><th>状態</th><th>価格</th><th class="hide-sm">保管場所</th><th class="hide-sm">登録日</th></tr>
 {% for it in items %}
 <tr>
   <td><input type="checkbox" class="lbl-cb" name="ids" value="{{ it.id }}"></td>
@@ -40,6 +40,13 @@
   <td><a href="/items/{{ it.id }}">{{ it.display_name or '（名称未設定）' }}</a><div class="small muted">{{ it.key_label }} ・ {{ cat_badge(it) }} {{ fmt_badge(it.listing_format) }}{% if it.category == 'psa' %} {{ it.grader }} {{ it.grade }}{% elif it.condition %} {{ it.condition|upper }}{% endif %}</div></td>
   <td class="small">{{ it.model_id or '' }}{% if it.quantity > 1 %}<br>残り {{ it.remaining }}/{{ it.quantity }}{% endif %}</td>
   <td>{{ item_badge(it.status) }}{% if it.relist_count %} <span class="badge">再出品{{ it.relist_count }}</span>{% endif %}</td>
+  <td class="small nowrap">{% set lst = listed.get(it.id) %}{% set q = approved.get(it.id) %}
+    {% if lst %}
+      {% if lst.format == 'auction' %}<b>{{ lst.start_price|money(lst.currency) }}</b><span class="muted">〜</span>{% if lst.bin_price %}<br><span class="muted">即決 {{ lst.bin_price|money(lst.currency) }}</span>{% endif %}
+      {% else %}<b>{{ lst.start_price|money(lst.currency) }}</b>{% if lst.quantity > 1 %}<span class="muted"> ×{{ lst.quantity }}</span>{% endif %}{% endif %}
+    {% elif q and it.status in ('PRICED', 'READY') %}
+      <span class="muted">承認</span> {{ q.approved_start|money(q.currency) }}{% if q.format == 'auction' %}〜{% if q.approved_bin %}<br><span class="muted">即決 {{ q.approved_bin|money(q.currency) }}</span>{% endif %}{% endif %}
+    {% else %}<span class="muted">—</span>{% endif %}</td>
   <td class="hide-sm small">{{ it.storage_box }}{% if it.storage_slot %}-{{ it.storage_slot }}{% endif %}</td>
   <td class="hide-sm small">{{ it.created_at|jst('%Y-%m-%d') }}</td>
 </tr>

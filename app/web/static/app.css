@@ -181,3 +181,4 @@ pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; }
 .spec-row input[readonly] { background: var(--bg); color: var(--muted); }
 @media (max-width: 640px) { .spec-row { grid-template-columns: 1fr 1fr 32px; } }
 #specifics { scroll-margin-top: 90px; }
+.nowrap { white-space: nowrap; }
