@@ -30,6 +30,11 @@
   <p class="small muted">tcg-catalog に無い新しい弾・英語名・レアリティは、続けて <b>Limitless TCG</b>（日本語版のカードデータ）から自動で補います。弾名の誤りも Limitless の日本語名に直します。tcg-catalog に入っている値は上書きしません。</p>
   <div class="actions"><button class="primary">今すぐ更新</button></div>
 </form>
+<form class="card" method="post" action="/settings/catalog/set">
+  <h3 style="margin-top:0">弾を指定して取り直す（Limitless）</h3>
+  <p class="small muted">カードが欠けている・英語名やレアリティが空の弾があるときに使います。弾の記号を入れてください（複数はカンマ区切り。例：<code>M6a</code>、<code>M7, M6</code>）。記号は入荷画面の候補や Limitless の弾一覧で確認できます。</p>
+  <div class="row"><div><input type="text" name="set_id" placeholder="M6a" required></div><div style="flex:0 0 auto"><button>取り直す</button></div></div>
+</form>
 
 <div class="card" id="duty">
   <h2 style="margin-top:0">曜日担当表</h2>

@@ -231,6 +231,36 @@ def settings_catalog(request: Request, url: str = Form(""), user: User = Depends
     return to("/settings#catalog")
 
 
+@router.post("/settings/catalog/set")
+def settings_catalog_set(request: Request, set_id: str = Form(""), user: User = Depends(require_lv2),
+                         db: Session = Depends(get_db)):
+    """弾を指定して Limitless から今すぐ取り直す（毎日の上限・期間に関係なく）。"""
+    from sqlalchemy import func as sfunc
+    from app.models import CardCatalog
+    from app.services import importers
+    codes = [c for c in set_id.replace("、", ",").replace(" ", ",").split(",") if c.strip()]
+    if not codes:
+        raise ServiceError("弾の記号（例：M6a）を入力してください")
+    try:
+        res = importers.import_limitless_jp(db, only_sets=codes, delay=0.5)
+    except ServiceError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        db.commit()
+        raise ServiceError(f"Limitless から取得できませんでした：{e}")
+    audit.log(db, audit.Actor.user(user), "setting", "card_catalog", "catalog.limitless_set",
+              after={"sets": codes, **res})
+    db.commit()
+    counts = []
+    for c in codes:
+        n = db.scalar(select(sfunc.count()).select_from(CardCatalog).where(sfunc.upper(CardCatalog.set_id) == c.upper()))
+        counts.append(f"{c.upper()}：{n}枚")
+    flash(request, f"取り直しました（追加 {res['inserted']}・更新 {res['filled']}）／ツール内の枚数 " + "、".join(counts))
+    if res["errors"]:
+        flash(request, "一部取得できませんでした：" + "；".join(res["errors"])[:300], "error")
+    return to("/settings#catalog")
+
+
 @router.post("/settings/template/{key}")
 def settings_template(key: str, request: Request, body: str = Form(...), user: User = Depends(require_lv2),
                       db: Session = Depends(get_db)):

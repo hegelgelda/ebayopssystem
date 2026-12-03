@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models import CardCatalog, CertCatalog, MarketPrice
 from app.services.cardinfo import make_model_id
+from app.services.errors import ServiceError
 
 SOURCES = {"courtyard_buyback", "courtyard_p2p", "pokeca", "snkrdunk", "pricecharting"}
 
@@ -354,7 +355,7 @@ def parse_limitless_set_page(html: str, set_id: str) -> list[dict]:
 
 
 def import_limitless_jp(db: Session, *, http=None, max_sets: int = 20, since_days: int = 730,
-                        refresh_days: int = 120, delay: float = 1.0) -> dict:
+                        refresh_days: int = 120, delay: float = 1.0, only_sets: list[str] | None = None) -> dict:
     """Limitless の日本語版データで、カード一覧に無い弾・カードを追加し、空の英語名・レアリティ等を埋める。
 
     tcg-catalog の値は上書きしない（空欄と仮の弾名だけ埋める）。1回に max_sets 弾まで（残りは翌日）。
@@ -402,6 +403,11 @@ def import_limitless_jp(db: Session, *, http=None, max_sets: int = 20, since_day
         cands = [s for s in sets if wanted(s)]
         cands.sort(key=lambda st: (st["set_id"] in names or not by_set.get(st["set_id"]), st["release"]), reverse=True)
         targets = cands[:max_sets]
+        if only_sets:  # 弾を指定して取り直す（期間・件数の制限なし）
+            want = {x.strip().upper() for x in only_sets if x.strip()}
+            targets = [st for st in sets if st["set_id"].upper() in want]
+            if not targets:
+                raise ServiceError("Limitless の弾一覧に " + "、".join(sorted(want)) + " が見つかりません")
         res = {"sets_checked": len(targets), "new_sets": [], "inserted": 0, "filled": 0, "errors": []}
         for st in targets:
             sid = st["set_id"]
@@ -464,11 +470,13 @@ def _merge_limitless_set(db: Session, sid: str, jp: list[dict], en: dict, by_set
             have[normalize_card_number(n)] = [row]
             ins += 1
             continue
-        for row in rows:  # 既存（tcg-catalog）は空欄と仮の弾名だけ埋める
+        for row in rows:
+            # Limitless から入れた行は Limitless の最新に合わせる。tcg-catalog の行は空欄だけ埋める
+            ours = row.source == "limitless"
             changed = False
             for k, v in vals.items():
                 cur = getattr(row, k)
-                if v and cur in (None, ""):
+                if v and (cur in (None, "") or (ours and cur != v)):
                     setattr(row, k, v)
                     changed = True
             filled += changed

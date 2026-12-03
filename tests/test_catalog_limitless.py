@@ -142,3 +142,40 @@ def test_promo_sets_and_basic_energy_get_english(db):
     assert db.get(CardCatalog, "SV-P-1").set_name == "Scarlet & Violet Promo"
     assert db.get(CardCatalog, "SV-P-1").set_name_jp == "スカーレット&バイオレット プロモ"
     assert db.get(CardCatalog, "M6a-G").name_en == "Basic Grass Energy"
+
+
+@pytest.mark.real_limitless
+def test_refetch_one_set_and_refresh_limitless_rows(db, monkeypatch):
+    """弾を指定して取り直す：上限に関係なくその弾だけ取得し、Limitless 由来の古い行は最新に直す。"""
+    from datetime import date
+    import app.timeutil as tu
+    from app.models import CardCatalog
+    from app.services import importers
+    from app.services.errors import ServiceError
+    monkeypatch.setattr(tu, "today_jst", lambda *a: date(2026, 12, 3))
+    db.add_all([
+        CardCatalog(model_id="M6-1", set_id="M6", card_number="1", name_jp="ヘラクロス", name_en="Old Name",
+                    rarity=None, source="limitless"),
+        CardCatalog(model_id="SV10-1", set_id="SV10", card_number="1", name_jp="ヘラクロス", name_en="Keep Me",
+                    source="tcg-catalog"),
+    ])
+    db.commit()
+    http = FakeHttp()
+    res = importers.import_limitless_jp(db, http=http, delay=0, max_sets=0, only_sets=["m6"])
+    db.commit()
+    assert all("/cards/jp/SV10" not in u for u in http.calls)  # 指定した弾だけ
+    row = db.get(CardCatalog, "M6-1")
+    assert (row.name_en, row.rarity) == ("Heracross", "Common") and res["filled"] >= 1  # Limitless 由来は更新
+    assert db.get(CardCatalog, "M6-2") is not None  # 欠けていたカードも入る
+    importers.import_limitless_jp(db, http=FakeHttp(), delay=0, only_sets=["SV10"])
+    db.commit()
+    assert db.get(CardCatalog, "SV10-1").name_en == "Keep Me"  # tcg-catalog の値は上書きしない
+    with pytest.raises(ServiceError):
+        importers.import_limitless_jp(db, http=FakeHttp(), delay=0, only_sets=["ZZZ"])
+
+
+def test_settings_has_refetch_form(admin_client):
+    page = admin_client.get("/settings").text
+    assert 'action="/settings/catalog/set"' in page
+    r = admin_client.post("/settings/catalog/set", data={"set_id": "M6a"})  # 通信はテストでは止めている
+    assert r.status_code == 303
